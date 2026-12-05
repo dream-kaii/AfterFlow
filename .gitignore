@@ -1,33 +1,46 @@
-# Python
-__pycache__/
-*.py[cod]
-*.egg-info/
 .venv/
-venv/
-
-# Env / secrets
+__pycache__/
+*.pyc
 .env
-
-# Test / tooling caches
+# .env 的各种变体(备份、按环境分的副本)同样含真实密钥,必须一起挡住。
+# 只放行 .env.example —— 它是对外发布的模板,里面只有占位符。
+.env.*
+!.env.example
+!.env.langfuse.example
+reference/resume-baseline-*/
+data/runtime-*.json
 .pytest_cache/
-.ruff_cache/
-.mypy_cache/
-.coverage
-htmlcov/
-
-# OS
-.DS_Store
-Thumbs.db
-
-# Node (future chat-ui chapters)
-node_modules/
-dist/
-
-# Claude Code machine-local permission allowlist (not for commit)
-.claude/settings.local.json
-
-# Superpowers SDD scratch workspace (ledger/briefs/review packages)
 .superpowers/
+data/*.db*
+data/*.sqlite*
+dev-notes/
+log/
+logs/
+*.pid
+data/ch10/*
+!data/ch10/reports
 
-# Milvus docker volumes (local data)
-docker/volumes/
+# 运行日志:后台页发起的作业与 dev.sh 启动日志,本地产物不入库
+data/*.log
+data/ch04/*.log
+
+# 本机数据与发布隔离
+.DS_Store
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.onnx
+*.safetensors
+*.pt
+*.pth
+*.npz
+/data/backups/
+/data/live/
+/data/evaluations/
+/data/ch04/reports/
+/data/ch09/reports/
+/data/ch10/
+/reference/

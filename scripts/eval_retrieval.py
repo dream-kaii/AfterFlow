@@ -1,38 +1,32 @@
-# scripts/eval_retrieval.py
-"""向量检索质量评测。用法:python -m scripts.eval_retrieval"""
+# 来源：公众号@小林coding
+# 后端八股网站：xiaolincoding.com
+# Agent网站：xiaolinnote.com
+# 简历模版：jianli.xiaolinnote.com
+"""验收1 eval:对换说法的问题跑向量检索,核对是否召回期望内容(纯测向量召回,不掺 LLM)。
+需已建库并向量化(make kb-build && make kb-vectorize)+ 嵌入上游可调通(真实嵌入)。
+运行:PYTHONPATH=. uv run python scripts/eval_retrieval.py"""
 import asyncio
 import json
+import pathlib
 import sys
-from pathlib import Path
 
-from app.config import get_settings
-from app.db.base import get_sessionmaker
-from app.db import repository_knowledge as rk
-from app.rag.embedder import get_embedder
-from app.rag.retriever import KnowledgeRetriever
-from app.rag.store import VectorStore
+from app.core import retrieval
 
-ROOT = Path(__file__).resolve().parents[1]
-SAMPLES = ROOT / "eval_data" / "retrieval_samples.json"
+SAMPLES = pathlib.Path(__file__).resolve().parent.parent / "tests/data/retrieval_samples.json"
 
 
 async def main() -> int:
-    s = get_settings()
-    sf = get_sessionmaker()
-    store = VectorStore(uri=s.milvus_uri, token=s.milvus_token, collection=s.knowledge_collection)
-    retriever = KnowledgeRetriever(get_embedder(s), store, sf, top_k=s.rag_top_k, score_threshold=s.rag_score_threshold)
     samples = json.loads(SAMPLES.read_text(encoding="utf-8"))
-    hits = 0
-    for i, sm in enumerate(samples, 1):
-        out = await retriever.search(sm["question"])
-        kw_ok = all(k in out for k in sm["expect_keywords"])
-        doc_ok = sm["expect_doc"].replace(".md", "") in out
-        ok = kw_ok and doc_ok
-        hits += ok
-        print(f"[{'PASS' if ok else 'FAIL'}] #{i} {sm['question']} -> {out[:80].replace(chr(10),' ')}")
-    rate = hits / len(samples)
-    print(f"\n检索命中率: {hits}/{len(samples)} = {rate:.0%}")
-    return 0 if rate >= 0.75 else 1
+    failures = 0
+    for s in samples:
+        hits = await retrieval.search_knowledge(s["query"], strategy="vector")  # ch03 纯向量召回验证
+        top = hits[0] if hits else None
+        ok = bool(top) and s["expect_answer_contains"] in top["answer"]
+        failures += not ok
+        detail = f"{top['question']} | {top['answer'][:30]}" if top else "(空)"
+        print(f"{'✅' if ok else '❌'} {s['query']!r} -> {detail}")
+    print(f"\n召回正确 {len(samples) - failures}/{len(samples)}")
+    return 1 if failures else 0
 
 
 if __name__ == "__main__":

@@ -1,60 +1,41 @@
+# 来源：公众号@小林coding
+# 后端八股网站：xiaolincoding.com
+# Agent网站：xiaolinnote.com
+# 简历模版：jianli.xiaolinnote.com
 import pytest
 from pydantic import ValidationError
 
-from app.schemas import AfterSalesExtract, ChatRequest, ExtractRequest, RequestType
-
-
-def test_chat_request_defaults_session_none():
-    r = ChatRequest(message="你好")
-    assert r.session_id is None
-    assert r.message == "你好"
+from app.schemas.chat import ChatRequest
+from app.schemas.extract import AfterSalesTicket, ExtractRequest, RequestType
 
 
 def test_chat_request_rejects_empty_message():
     with pytest.raises(ValidationError):
-        ChatRequest(message="")
+        ChatRequest(session_id="s1", message="")
 
 
-def test_request_type_has_exactly_four_members():
-    assert {e.value for e in RequestType} == {"退货退款", "仅退款", "换货", "维修"}
-
-
-def test_extract_allows_null_fields():
-    e = AfterSalesExtract()
-    assert e.order_no is None and e.request_type is None and e.desired_solution is None
-
-
-def test_extract_accepts_valid_request_type():
-    e = AfterSalesExtract(order_no="20260908001", request_type=RequestType.RETURN_REFUND)
-    assert e.request_type == RequestType.RETURN_REFUND
-    assert e.order_no == "20260908001"
-
-
-def test_extract_coerces_literal_null_strings_to_none():
-    # 真实模型有时把 null 输出成字符串 "null"/"none",应宽容归一为 None 而非炸枚举/类型
-    e = AfterSalesExtract.model_validate(
-        {"order_no": "null", "request_type": "none", "desired_solution": ""}
-    )
-    assert e.order_no is None and e.request_type is None and e.desired_solution is None
-
-
-def test_extract_valid_enum_not_clobbered_by_coercion():
-    e = AfterSalesExtract.model_validate(
-        {"order_no": "20260908001", "request_type": "退货退款", "desired_solution": "上门取件"}
-    )
-    assert e.request_type == RequestType.RETURN_REFUND and e.desired_solution == "上门取件"
-
-
-def test_chat_request_rejects_whitespace_only_message():
+def test_extract_request_rejects_empty_text():
     with pytest.raises(ValidationError):
-        ChatRequest(message="   ")
+        ExtractRequest(text="")
 
 
-def test_chat_request_rejects_oversized_session_id():
+def test_ticket_order_id_nullable():
+    t = AfterSalesTicket(order_id=None, request_type="退款", expected_solution="退全款")
+    assert t.order_id is None
+    assert t.request_type is RequestType.REFUND
+
+
+def test_ticket_rejects_unknown_request_type():
     with pytest.raises(ValidationError):
-        ChatRequest(session_id="a" * 129, message="hi")
+        AfterSalesTicket(order_id=None, request_type="砍价", expected_solution="x")
 
 
-def test_extract_request_rejects_whitespace_only_text():
-    with pytest.raises(ValidationError):
-        ExtractRequest(text="\n\t ")
+def test_ticket_normalizes_placeholder_order_id_to_none():
+    for placeholder in ("null", "None", "无", " N/A ", ""):
+        t = AfterSalesTicket(
+            order_id=placeholder, request_type="投诉", expected_solution="x"
+        )
+        assert t.order_id is None, placeholder
+    assert AfterSalesTicket(
+        order_id="MH20260701123", request_type="退款", expected_solution="x"
+    ).order_id == "MH20260701123"

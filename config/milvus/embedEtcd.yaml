@@ -1,0 +1,6 @@
+# Milvus 官方单机脚本使用的嵌入式 etcd 配置；元数据保存在 Milvus 数据卷。
+listen-client-urls: http://127.0.0.1:2379
+advertise-client-urls: http://127.0.0.1:2379
+quota-backend-bytes: 4294967296
+auto-compaction-mode: revision
+auto-compaction-retention: '1000'
